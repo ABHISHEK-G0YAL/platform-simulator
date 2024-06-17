@@ -64,21 +64,31 @@ def run_daily_simulation(symbol, start_date, end_date, window_size):
     data = yf.download(symbol, start=start_date, end=end_date)
     daily_pe = []
 
+    if data.empty:
+        print(f"No data available for {symbol} between {start_date} and {end_date}")
+        return daily_pe
+
+    # Ensure data is sorted by date
+    data.sort_index(inplace=True)
+
     # Calculate Simple Moving Average (SMA)
     data['SMA'] = data['Close'].rolling(window=window_size).mean()
 
-    # Simulate daily for the last three years
-    for single_date in pd.date_range(start=start_date, end=end_date, freq='B'):  # 'B' frequency is business days
-        heights_data = data['Close'].loc[:single_date].tolist()
-        sma_data = data['SMA'].loc[:single_date].tolist()
-        
-        if len(heights_data) < window_size:
+    for i in range(len(data)):
+        if i < window_size - 1:
+            # Skip until we have enough data points for the window size
             continue
-        
+
+        single_date = data.index[i]
+        heights_data = data['Close'].iloc[i - window_size + 1:i + 1].tolist()
+        sma_data = data['SMA'].iloc[i - window_size + 1:i + 1].tolist()
+
+        # Initialize and run the platform simulator
         simulator = PlatformSimulator(heights_data, window_size=window_size)
         simulator.run_simulation()
         total_pe = simulator.calculate_total_pe()
         daily_pe.append(total_pe)
+        print(f"PE for {symbol} on {single_date}: {total_pe}")
 
     return daily_pe
 
@@ -110,13 +120,13 @@ if __name__ == "__main__":
 
 # Summary of results:
 #   Symbol  Average_Daily_PE
-# 0   ADBE        -10.003891
-# 1   AAPL          0.310786
-# 2  GOOGL         -8.627442
-# 3   MSFT         17.448134
-# 4   AMZN         -7.076217
-# 5   NFLX        126.745484
-# 6   TSLA        -73.115971
-# 7   META         74.374803
-# 8   NVDA         18.965054
-# 9   INTC        -12.702337
+# 0   ADBE         -2.997086
+# 1   AAPL         -0.150411
+# 2  GOOGL         -1.268619
+# 3   MSFT          6.109255
+# 4   AMZN          2.749616
+# 5   NFLX         42.175949
+# 6   TSLA         -9.352794
+# 7   META         23.729189
+# 8   NVDA          9.622834
+# 9   INTC         -0.916652
