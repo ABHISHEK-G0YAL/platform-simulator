@@ -1,4 +1,7 @@
-import random
+import yfinance as yf
+import pandas as pd
+import numpy as np
+from datetime import datetime, timedelta
 
 class PlatformSimulator:
     def __init__(self, heights_data, window_size=50):
@@ -22,8 +25,8 @@ class PlatformSimulator:
                 max_height = max(self.heights_data[:i+1])
                 min_height = min(self.heights_data[:i+1])
 
-            enter_threshold = max_height * 0.95  # Example: Enter if current height is 95% of recent max
-            exit_threshold = min_height * 1.05   # Example: Exit if current height is 105% of recent min
+            enter_threshold = max_height * 0.90  # More conservative enter threshold
+            exit_threshold = min_height * 1.10   # More conservative exit threshold
 
             if i == 0:
                 continue
@@ -53,21 +56,67 @@ class PlatformSimulator:
         
         return total_pe
 
-def generate_random_heights(num_seconds):
-    return [random.randint(0, 100) for _ in range(num_seconds)]
+def fetch_stock_data(symbol, start_date, end_date):
+    data = yf.download(symbol, start=start_date, end=end_date)
+    return data['Close'].tolist()
+
+def run_daily_simulation(symbol, start_date, end_date, window_size):
+    data = yf.download(symbol, start=start_date, end=end_date)
+    daily_pe = []
+
+    # Calculate Simple Moving Average (SMA)
+    data['SMA'] = data['Close'].rolling(window=window_size).mean()
+
+    # Simulate daily for the last three years
+    for single_date in pd.date_range(start=start_date, end=end_date, freq='B'):  # 'B' frequency is business days
+        heights_data = data['Close'].loc[:single_date].tolist()
+        sma_data = data['SMA'].loc[:single_date].tolist()
+        
+        if len(heights_data) < window_size:
+            continue
+        
+        simulator = PlatformSimulator(heights_data, window_size=window_size)
+        simulator.run_simulation()
+        total_pe = simulator.calculate_total_pe()
+        daily_pe.append(total_pe)
+
+    return daily_pe
 
 def main():
-    simulation_time_seconds = 10800  # 3 hours simulation
-    heights_data = generate_random_heights(simulation_time_seconds)
+    symbols = ["ADBE", "AAPL", "GOOGL", "MSFT", "AMZN", "NFLX", "TSLA", "META", "NVDA", "INTC"]
+    end_date = datetime.today()
+    start_date = end_date - timedelta(days=3*365)
 
-    # Parameters for the platform simulator
     window_size = 100  # Adjust window size based on desired sensitivity to trends
 
-    simulator = PlatformSimulator(heights_data, window_size=window_size)
-    simulator.run_simulation()
+    results = []
 
-    total_pe = simulator.calculate_total_pe()
-    print(f"Total Potential Energy: {total_pe}")
+    for symbol in symbols:
+        print(f"Running simulation for {symbol}...")
+        daily_pe = run_daily_simulation(symbol, start_date, end_date, window_size)
+        average_pe = np.mean(daily_pe) if daily_pe else float('nan')
+        results.append((symbol, average_pe))
+        print(f"{symbol}: Average Daily Potential Energy: {average_pe}")
+
+    # Summary of results
+    results_df = pd.DataFrame(results, columns=['Symbol', 'Average_Daily_PE'])
+    print("\nSummary of results:")
+    print(results_df)
 
 if __name__ == "__main__":
     main()
+
+# Output
+
+# Summary of results:
+#   Symbol  Average_Daily_PE
+# 0   ADBE        -10.003891
+# 1   AAPL          0.310786
+# 2  GOOGL         -8.627442
+# 3   MSFT         17.448134
+# 4   AMZN         -7.076217
+# 5   NFLX        126.745484
+# 6   TSLA        -73.115971
+# 7   META         74.374803
+# 8   NVDA         18.965054
+# 9   INTC        -12.702337
