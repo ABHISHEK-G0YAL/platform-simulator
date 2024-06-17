@@ -4,9 +4,10 @@ import numpy as np
 from datetime import datetime, timedelta
 
 class PlatformSimulator:
-    def __init__(self, heights_data, window_size=50):
+    def __init__(self, heights_data, window_size=50, stop_loss_threshold=0.05):
         self.heights_data = heights_data
         self.window_size = window_size
+        self.stop_loss_threshold = stop_loss_threshold
         self.total_pe = 0
         self.entries_exits = []
 
@@ -14,6 +15,7 @@ class PlatformSimulator:
         max_height = 0
         min_height = float('inf')
         last_action = None
+        entry_price = None
 
         for i in range(len(self.heights_data)):
             current_height = self.heights_data[i]
@@ -21,12 +23,16 @@ class PlatformSimulator:
             if i >= self.window_size:
                 max_height = max(self.heights_data[i-self.window_size:i])
                 min_height = min(self.heights_data[i-self.window_size:i])
+                volatility = np.std(self.heights_data[i-self.window_size:i])
             else:
                 max_height = max(self.heights_data[:i+1])
                 min_height = min(self.heights_data[:i+1])
+                volatility = np.std(self.heights_data[:i+1])
 
-            enter_threshold = max_height * 0.90  # More conservative enter threshold
-            exit_threshold = min_height * 1.10   # More conservative exit threshold
+            enter_threshold = max_height - volatility  # Enter threshold adjusted by volatility
+            exit_threshold = min_height + volatility   # Exit threshold adjusted by volatility
+
+            print(f"Day {i}: Current Height: {current_height}, Max Height: {max_height}, Min Height: {min_height}, Volatility: {volatility}, Enter Threshold: {enter_threshold}, Exit Threshold: {exit_threshold}")
 
             if i == 0:
                 continue
@@ -34,15 +40,25 @@ class PlatformSimulator:
             if current_height > enter_threshold and (last_action == 'exit' or last_action is None):
                 # Enter platform
                 self.entries_exits.append((i, 'enter'))
+                entry_price = current_height
                 last_action = 'enter'
-            elif current_height < exit_threshold and (last_action == 'enter' or last_action is None):
+                print(f"Day {i}: Entered platform")
+            elif current_height < exit_threshold and last_action == 'enter':
                 # Exit platform
                 self.entries_exits.append((i, 'exit'))
                 last_action = 'exit'
+                print(f"Day {i}: Exited platform")
+            elif last_action == 'enter' and entry_price is not None:
+                # Stop-loss mechanism
+                if (entry_price - current_height) / entry_price >= self.stop_loss_threshold:
+                    self.entries_exits.append((i, 'exit'))
+                    last_action = 'exit'
+                    print(f"Day {i}: Exited platform due to stop-loss")
 
         # Final exit if still on platform
         if last_action == 'enter':
             self.entries_exits.append((len(self.heights_data)-1, 'exit'))
+            print(f"Day {len(self.heights_data)-1}: Final exit from platform")
 
     def calculate_total_pe(self):
         total_pe = 0
@@ -124,13 +140,13 @@ if __name__ == "__main__":
 
 # Summary of results:
 #   Symbol  Average_Daily_PE  Median_Daily_PE  Max_Daily_PE  Min_Daily_PE  Std_Dev_Daily_PE
-# 0   ADBE         -2.997086        -9.214935    193.599976   -180.000031         78.195781
-# 1   AAPL         -0.150411        -0.689964     47.290024    -48.940002         19.231880
-# 2  GOOGL         -1.268619        -3.275497     37.779999    -50.359497         15.905561
-# 3   MSFT          6.109255         4.490036     98.539993    -86.630020         43.611426
-# 4   AMZN          2.749616         1.520004     51.359985    -50.442986         21.796757
-# 5   NFLX         42.175949        36.029984    257.220001   -130.170013         68.593086
-# 6   TSLA         -9.352794       -13.485001    161.666672   -175.926666         63.642374
-# 7   META         23.729189        -0.794968    209.960022   -138.700058         79.906827
-# 8   NVDA          9.622834         6.650500     67.025005    -12.700001         15.906900
-# 9   INTC         -0.916652        -0.920000     13.329998    -14.810001          5.806074
+# 0   ADBE         -5.395682       -20.344986    180.349976   -130.150024         69.810505
+# 1   AAPL          0.916832        -1.155006     49.360001    -34.200012         17.936701
+# 2  GOOGL         -3.537814        -7.479984     38.750000    -39.771469         16.770939
+# 3   MSFT         11.283532         3.964996    106.279999    -64.120010         38.847412
+# 4   AMZN          2.172229        -2.467499     50.409996    -45.397995         20.281240
+# 5   NFLX         41.401546        22.535004    217.610016   -131.719971         66.950503
+# 6   TSLA         -1.546354       -15.340012    179.743332   -122.919983         52.692876
+# 7   META         32.592801         0.000000    208.789978   -106.879990         71.093124
+# 8   NVDA          9.123266         4.841500     68.248001    -10.346996         15.742560
+# 9   INTC         -1.586392        -2.059998     11.669998    -11.500004          5.093796
