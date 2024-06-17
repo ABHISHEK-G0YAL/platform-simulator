@@ -88,7 +88,7 @@ def run_daily_simulation(symbol, start_date, end_date, window_size):
         simulator.run_simulation()
         total_pe = simulator.calculate_total_pe()
         daily_pe.append(total_pe)
-        print(f"PE for {symbol} on {single_date}: {total_pe}")
+        # print(f"PE for {symbol} on {single_date}: {total_pe}")
 
     return daily_pe
 
@@ -105,11 +105,15 @@ def main():
         print(f"Running simulation for {symbol}...")
         daily_pe = run_daily_simulation(symbol, start_date, end_date, window_size)
         average_pe = np.mean(daily_pe) if daily_pe else float('nan')
-        results.append((symbol, average_pe))
-        print(f"{symbol}: Average Daily Potential Energy: {average_pe}")
+        median_pe = np.median(daily_pe) if daily_pe else float('nan')
+        max_pe = np.max(daily_pe) if daily_pe else float('nan')
+        min_pe = np.min(daily_pe) if daily_pe else float('nan')
+        std_dev_pe = np.std(daily_pe) if daily_pe else float('nan')
+        results.append((symbol, average_pe, median_pe, max_pe, min_pe, std_dev_pe))
+        print(f"{symbol}: Average Daily Potential Energy: {average_pe}, Median: {median_pe}, Max: {max_pe}, Min: {min_pe}, Std Dev: {std_dev_pe}")
 
     # Summary of results
-    results_df = pd.DataFrame(results, columns=['Symbol', 'Average_Daily_PE'])
+    results_df = pd.DataFrame(results, columns=['Symbol', 'Average_Daily_PE', 'Median_Daily_PE', 'Max_Daily_PE', 'Min_Daily_PE', 'Std_Dev_Daily_PE'])
     print("\nSummary of results:")
     print(results_df)
 
@@ -119,14 +123,14 @@ if __name__ == "__main__":
 # Output
 
 # Summary of results:
-#   Symbol  Average_Daily_PE
-# 0   ADBE         -2.997086
-# 1   AAPL         -0.150411
-# 2  GOOGL         -1.268619
-# 3   MSFT          6.109255
-# 4   AMZN          2.749616
-# 5   NFLX         42.175949
-# 6   TSLA         -9.352794
-# 7   META         23.729189
-# 8   NVDA          9.622834
-# 9   INTC         -0.916652
+#   Symbol  Average_Daily_PE  Median_Daily_PE  Max_Daily_PE  Min_Daily_PE  Std_Dev_Daily_PE
+# 0   ADBE         -2.997086        -9.214935    193.599976   -180.000031         78.195781
+# 1   AAPL         -0.150411        -0.689964     47.290024    -48.940002         19.231880
+# 2  GOOGL         -1.268619        -3.275497     37.779999    -50.359497         15.905561
+# 3   MSFT          6.109255         4.490036     98.539993    -86.630020         43.611426
+# 4   AMZN          2.749616         1.520004     51.359985    -50.442986         21.796757
+# 5   NFLX         42.175949        36.029984    257.220001   -130.170013         68.593086
+# 6   TSLA         -9.352794       -13.485001    161.666672   -175.926666         63.642374
+# 7   META         23.729189        -0.794968    209.960022   -138.700058         79.906827
+# 8   NVDA          9.622834         6.650500     67.025005    -12.700001         15.906900
+# 9   INTC         -0.916652        -0.920000     13.329998    -14.810001          5.806074
