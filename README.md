@@ -4,7 +4,7 @@ A small Python experiment that treats a stock price as a moving platform: step o
 rising, step off when it drops, and add up the height gained or lost along the way.
 
 It downloads about three years of daily prices from Yahoo Finance for ten large US tech stocks, runs a simple
-volatility-based entry and exit rule over them, and prints summary statistics for each one.
+entry and exit rule over them (three to choose from), and prints summary statistics for each one.
 
 > For learning only. This is not financial advice, and the results are not a realistic backtest
 > (see [Limitations](#limitations)).
@@ -20,18 +20,39 @@ volatility-based entry and exit rule over them, and prints summary statistics fo
 
 PE here means *potential energy*, not the price-to-earnings ratio.
 
-## The rule
+## The rules
 
-For each day in a window, using the prices seen so far in that window:
+Choose one with `--strategy`. All three close any open position on the last day, and none is claimed to be
+profitable.
+
+### `volatility` (default)
+
+Buys strength. For each day in a window, using the prices seen so far in that window:
 
 - **Volatility** is the standard deviation of those prices.
 - **Enter** when the price is above `highest price - volatility`.
 - **Exit** when the price is below `lowest price + volatility`, or when it has fallen 5% or more from the
   entry price (stop-loss).
-- If still on the platform at the end of the window, exit on the last day.
 
 The simulation is repeated for every 100-day window, moving forward one trading day at a time. The PE of all
 those windows is then summarised as an average, median, maximum, minimum and standard deviation.
+
+### `dip`
+
+Buys weakness, using all prices since the start date.
+
+- **Enter** when the price is below `lowest price + half the volatility`.
+- **Exit** when the price is above `highest price - half the volatility`, after a 5% loss, or after a 10% gain.
+
+### `ema`
+
+Buys an early recovery, using exponential moving averages (EMA) over 12 and 26 days.
+
+- **Enter** when the price is above the 12-day EMA but still below the 26-day EMA. The first 13 days are skipped.
+- **Exit** when the price falls below the 12-day EMA, after a 5% loss, or after a 10% gain.
+
+`dip` and `ema` don't use 100-day windows. Their statistics summarise the running total PE on each day since
+the start date, so don't compare them directly with the `volatility` numbers.
 
 ## Run it
 
@@ -42,12 +63,13 @@ git clone https://github.com/ABHISHEK-G0YAL/platform-simulator.git
 cd platform-simulator
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python platform_simulator.py
+.venv/bin/python platform_simulator.py                  # volatility rule
+.venv/bin/python platform_simulator.py --strategy dip   # or: --strategy ema
 ```
 
 ## Example output
 
-From June 2024. Your numbers will differ, because the script always uses the latest three years.
+The `volatility` rule in June 2024. Your numbers will differ, because the script always uses the latest three years.
 
 ```
   Symbol  Average_Daily_PE  Median_Daily_PE  Max_Daily_PE  Min_Daily_PE  Std_Dev_Daily_PE
@@ -63,12 +85,14 @@ From June 2024. Your numbers will differ, because the script always uses the lat
 9   INTC         -1.586392        -2.059998     11.669998    -11.500004          5.093796
 ```
 
-`Average_Daily_PE` is the average result of one 100-day window, not a gain per day.
+For this rule, `Average_Daily_PE` is the average result of one 100-day window, not a gain per day.
 
 ## Change the settings
 
 - **Stocks, date range and window size:** `symbols`, `start_date` and `window_size` in `main()`.
-- **Stop-loss:** `stop_loss_threshold` in `PlatformSimulator` (`0.05` means 5%).
+- **Stop-loss and take-profit:** `stop_loss_threshold` and `take_profit_threshold` (`0.05` means 5%).
+  The `volatility` rule has no take-profit.
+- **Classes:** `PlatformSimulator` (`volatility`), `DipSimulator` (`dip`) and `EmaSimulator` (`ema`).
 - **Your own prices, with a day-by-day log:**
 
 ```python
@@ -84,7 +108,7 @@ print(simulator.calculate_total_pe())
 
 - No trading fees, taxes, slippage or dividends.
 - It trades at the same closing price that triggers the signal, which isn't possible in practice.
-- Windows overlap heavily, so their results are not independent and can't be added up into a total return.
+- With `volatility`, windows overlap heavily, so their results are not independent and can't be added up into a total return.
 - PE is in dollars per share, so expensive stocks show bigger numbers. Don't compare stocks by it directly.
 - There is no comparison with simply buying and holding.
 
